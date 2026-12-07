@@ -6,7 +6,9 @@ RF = 0.06  # annual risk-free rate assumption (approx. Indian T-bill / liquid fu
 
 def summary(daily: pd.Series, turnover: pd.Series | None = None) -> dict:
     daily = daily.dropna()
-    yrs = len(daily) / 252
+    # Calendar time, not trading-day count: NSE has ~248 sessions a year, so len/252
+    # would undercount years and overstate CAGR.
+    yrs = (daily.index[-1] - daily.index[0]).days / 365.25
     eq = (1 + daily).cumprod()
     cagr = eq.iloc[-1] ** (1 / yrs) - 1
     vol = daily.std() * np.sqrt(252)

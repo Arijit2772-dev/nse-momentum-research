@@ -164,6 +164,10 @@ def main():
     gone = (last_seen < ret.index[-1] - pd.Timedelta(days=30)).sum()
     print("symbols that stopped trading before today (delisted/renamed/suspended):", int(gone))
     print("panel:", idx.shape)
+    import json
+    (ROOT / "results" / "universe_stats.json").write_text(json.dumps(
+        {"stocks": int(idx.shape[1]), "stopped_trading": int(gone), "bhavcopy_files": len(files),
+         "first_date": str(ret.index[0].date()), "last_date": str(ret.index[-1].date())}, indent=2))
 
 
 if __name__ == "__main__":

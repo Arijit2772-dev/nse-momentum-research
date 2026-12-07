@@ -7,10 +7,10 @@ of using *today's* index constituents?
 **Short answer.**
 
 1. **Survivorship bias nearly doubles momentum's apparent return.** The same top-25 momentum
-   strategy makes **35.9% a year on today's Nifty 500 list** but **19.4% on the stocks that actually
+   strategy makes **35.1% a year on today's Nifty 500 list** but **19.0% on the stocks that actually
    existed at each date** (2010–2026). Sharpe falls from 1.22 to 0.60.
 2. **Bias-free, momentum still beats the market.** The variant chosen on 2010–2019 data earned
-   **32.5% CAGR out-of-sample (2020–Dec 2026)**, Sharpe 0.99 (95% CI 0.13–1.89), against 14.1% for
+   **31.7% CAGR out-of-sample (2020–Dec 2026)**, Sharpe 0.99 (95% CI 0.13–1.89), against 13.8% for
    the Nifty 500 price index, after 20 bps one-way costs. All 12 variants tested had a positive
    out-of-sample Sharpe (0.54–0.99).
 3. **But there is no alpha beyond known factors.** Against the IIM Ahmedabad Indian four-factor model,
@@ -102,12 +102,12 @@ reported too, not just the selected one.
 
 | Strategy | Universe | CAGR | Sharpe | Max DD |
 |---|---|---|---|---|
-| Momentum top-25 (12-1) | Biased: today's Nifty 500 | 35.9% | 1.22 | −41% |
-| Momentum top-25 (12-1) | **Point-in-time top-500 liquid** | **19.4%** | **0.60** | −50% |
-| Equal-weight universe | Biased: today's Nifty 500 | 18.1% | 0.67 | −44% |
-| Equal-weight universe | **Point-in-time top-500 liquid** | **9.7%** | **0.27** | −57% |
+| Momentum top-25 (12-1) | Biased: today's Nifty 500 | 35.1% | 1.22 | −41% |
+| Momentum top-25 (12-1) | **Point-in-time top-500 liquid** | **19.0%** | **0.60** | −50% |
+| Equal-weight universe | Biased: today's Nifty 500 | 17.7% | 0.67 | −44% |
+| Equal-weight universe | **Point-in-time top-500 liquid** | **9.5%** | **0.27** | −57% |
 
-The biased universe adds about 16.5 percentage points a year to momentum and about 8.4 to a plain
+The biased universe adds about 16.1 percentage points a year to momentum and about 8.2 to a plain
 equal-weight portfolio. Momentum suffers more because it concentrates in the small companies whose
 rise is *why* they are in today's index.
 Source: [`results/survivorship_bias.csv`](results/survivorship_bias.csv).
@@ -120,12 +120,12 @@ Selected on 2010–2019 Sharpe: **top 15, volatility-adjusted momentum, no trend
 
 | Period | Portfolio | CAGR | Vol | Sharpe (95% CI) | Max DD | Turnover/yr |
 |---|---|---|---|---|---|---|
-| 2010–2019 (in-sample) | Momentum | 20.9% | 22.3% | 0.69 (0.01–1.45) | −35% | 9.2× |
-| | Equal-weight same universe | 3.4% | 19.9% | −0.04 | −49% | 2.2× |
-| | Nifty 500 (price) | 9.3% | 15.1% | 0.27 | −32% | |
-| **2020–2026 (out-of-sample)** | **Momentum** | **32.5%** | 25.6% | **0.99 (0.13–1.89)** | −41% | 10.4× |
-| | Equal-weight same universe | 19.4% | 20.2% | 0.69 | −41% | 1.9× |
-| | Nifty 500 (price) | 14.1% | 17.6% | 0.50 | −38% | |
+| 2010–2019 (in-sample) | Momentum | 20.4% | 22.3% | 0.69 (0.01–1.45) | −35% | 9.0× |
+| | Equal-weight same universe | 3.3% | 19.9% | −0.04 | −49% | 2.2× |
+| | Nifty 500 (price) | 9.1% | 15.1% | 0.27 | −32% | |
+| **2020–2026 (out-of-sample)** | **Momentum** | **31.7%** | 25.6% | **0.99 (0.13–1.89)** | −41% | 10.1× |
+| | Equal-weight same universe | 19.0% | 20.2% | 0.69 | −41% | 1.9× |
+| | Nifty 500 (price) | 13.8% | 17.6% | 0.50 | −38% | |
 
 ![All variants](results/pit/figures/is_vs_oos.png)
 
@@ -141,7 +141,7 @@ Selected on 2010–2019 Sharpe: **top 15, volatility-adjusted momentum, no trend
 
 | One-way cost | 0 bps | 10 | 20 (base) | 40 | 60 | 100 |
 |---|---|---|---|---|---|---|
-| CAGR | 35.2% | 33.8% | 32.5% | 29.8% | 27.1% | 21.9% |
+| CAGR | 34.4% | 33.1% | 31.7% | 29.1% | 26.5% | 21.4% |
 | Sharpe | 1.07 | 1.03 | 0.99 | 0.91 | 0.83 | 0.67 |
 
 At about 10× annual turnover each extra 10 bps of one-way cost removes about 1.3 points of CAGR.
@@ -151,7 +151,7 @@ Even at 100 bps the strategy stays ahead of the index.
 
 | | Bias-free universe | Biased universe |
 |---|---|---|
-| CAPM alpha (annual) | 9.7% (t = 2.37) | 21.8% (t = 5.11) |
+| CAPM alpha (annual) | 9.5% (t = 2.37) | 21.8% (t = 5.11) |
 | **Four-factor alpha** | **2.1% (t = 0.57)** | **11.1% (t = 3.59)** |
 | β market | 1.24 | 1.17 |
 | β size (SMB) | 0.49 (t = 6.0) | 0.44 |
