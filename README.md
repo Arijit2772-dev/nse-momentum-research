@@ -1,0 +1,1 @@
+# NSE Momentum Research
