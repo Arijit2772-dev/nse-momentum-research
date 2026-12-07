@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#000000">
+<title>Momentum in Indian stocks, without survivorship bias · Arijit Singh</title>
+<meta name="description" content="How survivorship bias nearly doubles the apparent return of momentum investing on NSE stocks, and what an honest out-of-sample test shows.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="styles.css?v=8">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="nav">
+  <div class="wrap">
+    <a class="brand" href="#top">Arijit Singh <span>· Momentum research</span></a>
+    <nav class="nav-links" aria-label="Sections">
+      <a href="#momentum">Finding</a>
+      <a href="#how">Method</a>
+      <a href="#test">Results</a>
+      <a href="#limits">Limits</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <div id="data-error" class="wrap" hidden>
+    <p class="banner" role="alert">The data file (data.js) did not load, so charts and numbers can't be shown. Regenerate it with <code>src/export_site.py</code>.</p>
+  </div>
+
+  <section class="hero wrap" id="top">
+    <p class="eyebrow">Research · NSE stocks · 2010–2026 · Python</p>
+    <h1>Momentum investing in India, without survivorship bias</h1>
+    <p class="lede">Buying last year's winners looks like it earns <strong class="num" data-k="mom.biasedCagr"></strong> a year.
+      That number comes from testing on today's list of stocks. Rebuild the market as it really was,
+      including the companies that later vanished, and the answer is <strong class="num" data-k="mom.pitCagr"></strong>.
+      Here is how I found that, and what's left of the strategy after an honest test.</p>
+    <div class="hero-links">
+      <a class="btn primary" href="#momentum">See the result</a>
+      <a class="btn" href="https://github.com/Arijit2772-dev/nse-momentum-research">Code and research note ↗</a>
+    </div>
+  </section>
+  <section class="block" id="momentum">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">The core finding</p>
+        <h2>The stocks that disappeared change the answer</h2>
+        <p><strong>Momentum</strong> means buying the stocks that rose most over the past year. Most backtests
+          test it on <em>today's</em> Nifty 500 list. But that list only holds companies that survived and grew,
+          and many small companies joined it <em>because</em> their price went up. So the test quietly knows the
+          future. I rebuilt the market as it actually was on every date, including
+          <strong><span data-k="mom.stopped"></span> stocks that later vanished</strong>.</p>
+      </div>
+
+      <div class="kpis reveal">
+        <div class="kpi">
+          <div class="kpi-label">Momentum, yearly return 2010–26</div>
+          <div class="kpi-value num"><span class="from" data-k="mom.biasedCagr"></span><span data-k="mom.pitCagr"></span></div>
+          <div class="kpi-sub">today's list → real history</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Out-of-sample, 2020–26</div>
+          <div class="kpi-value num" data-k="mom.oosCagr"></div>
+          <div class="kpi-sub">vs Nifty 500 <span class="num" data-k="mom.oosNifty"></span> a year</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">"Alpha" after known factors</div>
+          <div class="kpi-value num"><span class="from" data-k="mom.alphaBiased"></span><span data-k="mom.alphaPit"></span></div>
+          <div class="kpi-sub">t-stat <span class="num" data-k="mom.alphaPitT"></span>: not significant</div>
+        </div>
+        <div class="kpi">
+          <div class="kpi-label">Stocks in rebuilt history</div>
+          <div class="kpi-value num" data-k="mom.stocks"></div>
+          <div class="kpi-sub">from <span class="num" data-k="mom.files"></span> daily NSE files</div>
+        </div>
+      </div>
+
+      <div class="panel reveal">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">What ₹1 lakh invested in Feb 2010 would be worth</h3>
+            <div class="panel-meta">₹, log scale · weekly · 1 Feb 2010 – <span data-k="mom.asOf"></span> · after 0.2% trading cost each way</div>
+          </div>
+          <div class="seg" role="group" aria-label="Which data to show" id="bias-toggle">
+            <button type="button" data-view="both" aria-pressed="true">Both</button>
+            <button type="button" data-view="biased" aria-pressed="false">Today's list</button>
+            <button type="button" data-view="pit" aria-pressed="false">Real history</button>
+          </div>
+        </div>
+        <ul class="legend" id="bias-legend"></ul>
+        <div class="chart" id="chart-bias" role="img" aria-label="Growth of 1 lakh rupees for momentum and equal-weight portfolios on biased and real-history data"><div class="chart-state">Loading chart…</div></div>
+        <p class="panel-note">Same strategy, same rules, same dates. The only difference is which stocks were allowed in.
+          The orange lines use today's Nifty 500; the blue lines use the stocks that really existed at each date. Hover for values.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- HOW --------------------------------------------------------------->
+  <section class="block" id="how">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">How I rebuilt history</p>
+        <h2>Four steps, each checked</h2>
+        <p>The hard part wasn't the strategy, it was getting data that doesn't lie.</p>
+      </div>
+      <div class="steps reveal">
+        <div class="step">
+          <h3>Download every trading day</h3>
+          <p>NSE publishes a daily file ("bhavcopy") listing every stock that traded, including ones that
+            later collapsed or were delisted.</p>
+          <div class="stat"><span data-k="mom.files"></span> files · 2009–2026</div>
+        </div>
+        <div class="step">
+          <h3>Fix splits that look like crashes</h3>
+          <p>Old files show a 1:5 split as an 80% fall. Prices can only move about 20% a day, so a bigger drop
+            that matches a split ratio is a split.</p>
+          <div class="stat">Checked against Yahoo: <span data-k="mom.precision"></span> precision</div>
+        </div>
+        <div class="step">
+          <h3>Keep the real crashes</h3>
+          <p>Real crashes (Yes Bank 2020, Adani 2023) trade at panic volume. Split days trade normally. So heavy
+            volume means "keep the loss".</p>
+          <div class="stat">Real crashes kept: <span data-k="mom.crashKept"></span></div>
+        </div>
+        <div class="step">
+          <h3>Pick stocks using only past data</h3>
+          <p>Each month: the 500 most-traded stocks, ranked on past momentum. Buy the next day, never the same
+            day. ETFs removed.</p>
+          <div class="stat">Holds <span data-k="mom.holdings"></span> stocks, rebalanced monthly</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- RESULTS --------------------------------------------------------->
+  <section class="block" id="test">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">The honest test</p>
+        <h2>Tuned on 2010–2019, then tested on years it had never seen</h2>
+        <p>I tried 12 versions of the strategy but only let myself pick using 2010–2019. The chosen version
+          (top 15 stocks, momentum adjusted for volatility) was then run on 2020 onward, data that played no
+          part in any decision.</p>
+      </div>
+
+      <div class="panel reveal">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Chosen strategy vs the market, real-history data</h3>
+            <div class="panel-meta">Growth of ₹1 lakh, log scale · 1 Feb 2010 – <span data-k="mom.asOf"></span> · benchmark: Nifty 500 index (price) · marker = start of out-of-sample test</div>
+          </div>
+        </div>
+        <ul class="legend" id="strat-legend"></ul>
+        <div class="chart" id="chart-strat" role="img" aria-label="Growth of momentum strategy versus Nifty 500 and equal-weight portfolio"><div class="chart-state">Loading chart…</div></div>
+        <h3 class="panel-title" style="margin-top:18px">Fall from previous peak (drawdown)</h3>
+        <div class="panel-meta">% below the highest value reached so far</div>
+        <div class="chart sm" id="chart-dd" role="img" aria-label="Drawdown of momentum strategy and Nifty 500"><div class="chart-state">Loading chart…</div></div>
+      </div>
+
+      <div class="panel reveal">
+        <div class="panel-head">
+          <div>
+            <h3 class="panel-title">Results by period</h3>
+            <div class="panel-meta">Real-history data · after 0.2% cost each way · risk-free rate 6% for Sharpe</div>
+          </div>
+        </div>
+        <div class="table-wrap"><table id="summary-table"></table></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel reveal">
+          <h3 class="panel-title">What if trading costs more?</h3>
+          <div class="panel-meta">Out-of-sample 2020–26 · drag to change cost per trade</div>
+          <div class="slider-row" style="margin-top:18px">
+            <div>
+              <label for="cost" class="panel-meta">Cost each way: <strong class="num" id="cost-label"></strong></label>
+              <input type="range" id="cost" min="0" max="5" step="1" value="2" aria-describedby="cost-ticks">
+              <div class="ticks" id="cost-ticks"><span>0%</span><span>0.1%</span><span>0.2%</span><span>0.4%</span><span>0.6%</span><span>1%</span></div>
+            </div>
+            <div class="slider-out" aria-live="polite">
+              <div class="seg-label">Return / yr</div><div class="seg-label">Sharpe</div><div class="seg-label">vs Nifty 500</div>
+              <div class="seg-value" id="cost-cagr"></div><div class="seg-value" id="cost-sharpe"></div><div class="seg-value" id="cost-diff"></div>
+            </div>
+          </div>
+          <p class="panel-note">The strategy trades about <span class="num" data-k="mom.turnover"></span>× its value a year,
+            so costs matter. Even at 1% per trade it stays ahead of the index.</p>
+        </div>
+
+        <div class="panel reveal">
+          <h3 class="panel-title">Is it skill, or known risks?</h3>
+          <div class="panel-meta">Yearly alpha after market, size, value and momentum factors (IIM Ahmedabad) · Mar 2010–Dec 2025</div>
+          <div class="compare" id="alpha-compare" style="margin-top:18px"></div>
+          <p class="panel-note">On today's list, the strategy seems to beat every known factor by 11% a year, and that
+            looks statistically certain. On real history, that "alpha" is mostly gone. <strong>The bias doesn't just
+            inflate returns, it manufactures fake skill.</strong></p>
+        </div>
+      </div>
+
+      <div class="grid-2">
+        <div class="panel reveal">
+          <h3 class="panel-title">Year by year</h3>
+          <div class="panel-meta">Calendar-year return, real-history data · 2026 to <span data-k="mom.asOf"></span></div>
+          <div class="table-wrap table-scroll" style="margin-top:12px"><table id="years-table"></table></div>
+        </div>
+        <div class="panel reveal">
+          <h3 class="panel-title">All 12 versions I tested</h3>
+          <div class="panel-meta">Sharpe ratio: tuning years (x) vs unseen years (y)</div>
+          <div id="grid-chart" style="margin-top:12px"></div>
+          <p class="panel-note">Every version stayed positive on unseen years. The ranking mostly held (rank correlation
+            0.71), and adding a "go to cash when the market is falling" rule made every version worse.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="limits">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">What these results can't tell you</p>
+        <h2>Limitations</h2>
+      </div>
+      <div class="panel reveal">
+          
+          <ul class="limits" style="columns:1;margin-top:10px">
+            <li>Price returns only: dividends aren't in the exchange files.</li>
+            <li>Splits are detected by a rule (precision <span data-k="mom.precision"></span>, recall <span data-k="mom.recall"></span>), not looked up.</li>
+            <li>Delisted stocks are frozen at their last price; real losses may be larger.</li>
+            <li>Flat 0.2% cost, no market-impact model; capacity in small caps is limited.</li>
+            <li>2020–24 was an unusually strong period for small and mid caps; uncertainty is wide (Sharpe 95% CI 0.13–1.89).</li>
+          </ul>
+        </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p><strong style="color:var(--ink-2)">Arijit Singh</strong> · B.Tech Computer Engineering, Thapar Institute ·
+      <a href="https://github.com/Arijit2772-dev">GitHub</a> · <a href="https://github.com/Arijit2772-dev/nse-momentum-research">Code and full research note for this project</a></p>
+    <p>Data: NSE daily bhavcopies; Yahoo Finance; IIM Ahmedabad Indian Fama-French-Momentum factor library (Agarwalla, Jacob &amp; Varma). All numbers are generated by code in the linked repository. Research for learning purposes; not investment advice.</p>
+    <p>Charts: <a href="https://www.tradingview.com/lightweight-charts/">TradingView Lightweight Charts™</a>, Copyright © TradingView, Inc. (Apache-2.0, see vendor/). Layout patterns inspired by shadcn-fintech and Tremor.</p>
+  </div>
+</footer>
+
+<div class="tip" id="tip" role="tooltip"></div>
+<script src="data.js?v=8"></script>
+<script src="vendor/lightweight-charts.standalone.production.js"></script>
+<script src="app.js?v=8"></script>
+</body>
+</html>
