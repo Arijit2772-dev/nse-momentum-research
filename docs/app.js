@@ -459,7 +459,8 @@
   }
   function reveal() {
     const items = document.querySelectorAll(".reveal");
-    if (!("IntersectionObserver" in window)) return items.forEach((i) => i.classList.add("in"));
+    if (!("IntersectionObserver" in window)) return;   // content stays visible
+    document.documentElement.classList.add("js-reveal");  // hide only once the observer is running
     const io = new IntersectionObserver((ents) => ents.forEach((en) => { if (en.isIntersecting) { en.target.classList.add("in"); io.unobserve(en.target); } }), { rootMargin: "0px 0px -8% 0px" });
     items.forEach((i) => io.observe(i));
   }
