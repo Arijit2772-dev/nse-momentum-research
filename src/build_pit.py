@@ -8,6 +8,7 @@
 * Output (same layout as the yfinance panel):
     data/processed_pit/adj_close.parquet     synthetic adjusted price index
     data/processed_pit/traded_value.parquet  INR traded per day
+    data/processed_pit/returns.parquet       daily returns (NaN on days a stock did not trade)
 """
 import io
 import zipfile
@@ -46,7 +47,35 @@ def parse(path: Path) -> pd.DataFrame | None:
     return df[["date", "SYMBOL", "ISIN", "CLOSE", "PREVCLOSE", "TOTTRDVAL"]]
 
 
-ETF_NAME = r"(BEES|ETF|GOLD|SILVER|LIQUID|NIFTY|SENSEX|BANKEX|GILT|CPSE|BHARAT22|MON100|MAFANG|NETF|IETF|INAV)"
+def link_renames(long: pd.DataFrame) -> pd.DataFrame:
+    """A company that changes its trading symbol keeps its ISIN (e.g. INFOSYSTCH -> INFY,
+    CADILAHC -> ZYDUSLIFE). Without linking, the old symbol looks delisted and the new one
+    has no history for a year. Symbols sharing an ISIN whose trading periods do not overlap
+    are chained and relabelled with the latest symbol. (ISINs also change on face-value
+    splits, so the symbol, not the ISIN, stays the column key.)"""
+    rng = long.groupby("SYMBOL")["date"].agg(["min", "max"])
+    nxt = {}
+    for _, g in long.dropna(subset=["ISIN"]).groupby("ISIN"):
+        syms = g["SYMBOL"].unique()
+        if len(syms) < 2:
+            continue
+        r = rng.loc[syms].sort_values("min")
+        if all(r["max"].iloc[i] < r["min"].iloc[i + 1] for i in range(len(r) - 1)):
+            nxt.update(zip(r.index[:-1], r.index[1:]))
+    final = {}
+    for a in nxt:
+        b, seen = a, {a}
+        while b in nxt and nxt[b] not in seen:
+            b = nxt[b]
+            seen.add(b)
+        final[a] = b
+    print("linked renamed symbols:", len(final))
+    long = long.copy()
+    long["SYMBOL"] = long["SYMBOL"].replace(final)
+    return long.sort_values("date").drop_duplicates(["date", "SYMBOL"], keep="last")
+
+
+ETF_NAME = r"(?:BEES|ETF|GOLD|SILVER|LIQUID|NIFTY|SENSEX|BANKEX|GILT|CPSE|BHARAT22|MON100|MAFANG|NETF|IETF|INAV)"
 
 
 def drop_funds(long: pd.DataFrame) -> pd.DataFrame:
@@ -134,6 +163,7 @@ def main():
     with ProcessPoolExecutor() as ex:
         frames = [f for f in ex.map(parse, files, chunksize=50) if f is not None]
     long = pd.concat(frames, ignore_index=True)
+    long = link_renames(long)
     long = drop_funds(long)
     long["raw_ret"] = long["CLOSE"] / long["PREVCLOSE"] - 1
     long["ret"] = long["raw_ret"]
@@ -158,6 +188,7 @@ def main():
         idx.loc[:first[c] - pd.Timedelta(days=1), c] = np.nan
     idx = idx.where(traded).ffill(limit=5)  # tolerate short trading gaps
     idx.to_parquet(OUT / "adj_close.parquet")
+    ret.to_parquet(OUT / "returns.parquet")   # exact daily returns, incl. the day a stock resumes after a long halt
     tv.to_parquet(OUT / "traded_value.parquet")
 
     last_seen = traded[::-1].idxmax()

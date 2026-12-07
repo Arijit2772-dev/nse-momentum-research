@@ -1,5 +1,5 @@
 strategy,universe,CAGR,Vol,Sharpe,MaxDD,Calmar,Turnover/yr
-Momentum top-25 (12-1),Biased: today's Nifty 500,0.351,0.223,1.22,-0.413,0.851,7.174
-Momentum top-25 (12-1),Point-in-time top-500 liquid,0.19,0.244,0.603,-0.504,0.376,8.286
-Equal-weight universe,Biased: today's Nifty 500,0.177,0.184,0.671,-0.444,0.399,1.44
-Equal-weight universe,Point-in-time top-500 liquid,0.095,0.2,0.265,-0.569,0.168,2.006
+Momentum top-25 (12-1),Biased: today's Nifty 500,0.335,0.223,1.165,-0.414,0.809,7.243
+Momentum top-25 (12-1),Point-in-time top-500 liquid,0.187,0.246,0.591,-0.518,0.362,8.242
+Equal-weight universe,Biased: today's Nifty 500,0.161,0.184,0.593,-0.463,0.347,1.441
+Equal-weight universe,Point-in-time top-500 liquid,0.096,0.2,0.267,-0.572,0.167,1.989

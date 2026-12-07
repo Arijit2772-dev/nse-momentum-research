@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;650;700&family=Source+Serif+4:opsz,wght@8..60,600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=9">
+<link rel="stylesheet" href="styles.css?v=11">
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
@@ -21,6 +21,7 @@
       <a href="#momentum">Finding</a>
       <a href="#how">Method</a>
       <a href="#test">Results</a>
+      <a href="#practice">Real money</a>
       <a href="#limits">Limits</a>
     </nav>
   </div>
@@ -193,7 +194,7 @@
           <h3 class="panel-title">Is it skill, or known risks?</h3>
           <div class="panel-meta">Yearly alpha after market, size, value and momentum factors (IIM Ahmedabad) · Mar 2010–Dec 2025</div>
           <div class="compare" id="alpha-compare" style="margin-top:18px"></div>
-          <p class="panel-note">On today's list, the strategy seems to beat every known factor by 11% a year, and that
+          <p class="panel-note">On today's list, the strategy seems to beat every known factor by 10% a year, and that
             looks statistically certain. On real history, that "alpha" is mostly gone. <strong>The bias doesn't just
             inflate returns, it manufactures fake skill.</strong></p>
         </div>
@@ -210,7 +211,37 @@
           <div class="panel-meta">Sharpe ratio: tuning years (x) vs unseen years (y)</div>
           <div id="grid-chart" style="margin-top:12px"></div>
           <p class="panel-note">Every version stayed positive on unseen years. The ranking mostly held (rank correlation
-            0.71), and adding a "go to cash when the market is falling" rule made every version worse.</p>
+            0.63), and adding a "go to cash when the market is falling" rule made every version worse.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="practice">
+    <div class="wrap">
+      <div class="section-head reveal">
+        <p class="eyebrow">Could a real fund run this?</p>
+        <h2>The edge is real, but it only fits a small fund</h2>
+        <p>A backtest buys at the closing price no matter how much it buys. Real orders move the price, and
+          the bigger the order compared with a stock's normal daily trading, the more it costs. This strategy
+          holds 15 fast-rising, mostly mid- and small-cap stocks and replaces most of them about ten times a year.</p>
+      </div>
+      <div>
+        <div class="panel reveal">
+          <h3 class="panel-title">Return after market impact, by fund size</h3>
+          <div class="panel-meta">Square-root impact model · trade sizes from the actual rebalances</div>
+          <div class="table-wrap" style="margin-top:12px"><table id="capacity-table"></table></div>
+        </div>
+        <div class="panel reveal">
+          <h3 class="panel-title">Against a momentum fund you can actually buy</h3>
+          <div class="panel-meta">UTI Nifty 200 Momentum 30 Index Fund, direct plan, from mfapi.in</div>
+          <div class="table-wrap" style="margin-top:12px"><table id="fund-compare"></table></div>
+          <p class="panel-note">The strategy's higher return comes with much higher volatility: it holds 15 smaller stocks,
+            the fund holds 30 large and mid caps. This is a sense check, not a like-for-like product comparison.</p>
+          <h3 class="panel-title" style="margin-top:22px">What if delisted stocks were worthless?</h3>
+          <p class="panel-note" style="margin-top:6px">Only 4 of about 3,000 positions ever stopped trading while held. Writing every one of them
+            off to zero moves the 2010–26 return from <strong class="num" data-k="mom.delist0"></strong> to
+            <strong class="num" data-k="mom.delist100"></strong> a year, and leaves 2020–26 unchanged.</p>
         </div>
       </div>
     </div>
@@ -225,11 +256,11 @@
       <div class="panel reveal">
           
           <ul class="limits" style="columns:1;margin-top:10px">
-            <li>Price returns only: dividends aren't in the exchange files.</li>
+            <li>Price returns only: dividends aren't in the exchange files. The factor model includes dividends, so the alpha shown is about 1% a year too low. Still not significant.</li>
             <li>Splits are detected by a rule (precision <span data-k="mom.precision"></span>, recall <span data-k="mom.recall"></span>), not looked up.</li>
-            <li>Delisted stocks are frozen at their last price; real losses may be larger.</li>
-            <li>Flat 0.2% cost, no market-impact model; capacity in small caps is limited.</li>
-            <li>2020–24 was an unusually strong period for small and mid caps; uncertainty is wide (Sharpe 95% CI 0.13–1.89).</li>
+            <li>Delisted stocks are valued at their last price. Writing them off completely changes little (see above).</li>
+            <li>The market-impact model is a standard rule of thumb, not fitted to Indian order-book data.</li>
+            <li>2020–24 was an unusually strong period for small and mid caps; uncertainty is wide (Sharpe 95% CI <span data-k="mom.ciLo"></span> to <span data-k="mom.ciHi"></span>).</li>
           </ul>
         </div>
     </div>
@@ -246,8 +277,8 @@
 </footer>
 
 <div class="tip" id="tip" role="tooltip"></div>
-<script src="data.js?v=9"></script>
+<script src="data.js?v=11"></script>
 <script src="vendor/lightweight-charts.standalone.production.js"></script>
-<script src="app.js?v=9"></script>
+<script src="app.js?v=11"></script>
 </body>
 </html>

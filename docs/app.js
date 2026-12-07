@@ -74,6 +74,8 @@
     "mom.crashKept": `${val.TN} of ${val.TN + val.FP}`,
     "mom.holdings": String(Math.round(M.avgHoldings)),
     "mom.turnover": num(sumRow("OOS", "Momentum")["Turnover/yr"], 0),
+    "mom.ciLo": num(sumRow("OOS", "Momentum").Sharpe_CI_lo),
+    "mom.ciHi": num(sumRow("OOS", "Momentum").Sharpe_CI_hi),
   });
   }
   if (F) {
@@ -255,6 +257,52 @@
     input.max = costs.length - 1;
     input.addEventListener("input", upd);
     upd();
+  }
+
+  // ---------- Alpha persistence (funds) ----------------------------------------
+  function persistenceTable() {
+    const t = document.getElementById("persist-table");
+    const rows = F.persistence.filter((r) => r.ranking === "all");
+    const lbl = { Q1: "Bottom 20%", Q2: "2nd", Q3: "3rd", Q4: "4th", Q5: "Top 20%", "Q5-Q1": "Top − bottom" };
+    let h = `<thead><tr><th>Past alpha</th><th class="num">Return / yr</th><th class="num">Alpha after</th><th class="num">t</th></tr></thead><tbody>`;
+    for (const r of rows) {
+      const hl = r.portfolio === "Q5-Q1" ? ' class="hl"' : "";
+      h += `<tr${hl}><td>${lbl[r.portfolio]}</td><td class="num">${r.portfolio === "Q5-Q1" ? "–" : pct(r.ann_return, 1, true)}</td><td class="num ${cls(r.alpha_ann)}">${pct(r.alpha_ann, 1, true)}</td><td class="num">${num(r.alpha_t)}</td></tr>`;
+    }
+    t.innerHTML = h + `</tbody><caption>Funds ranked by 4-factor alpha over the previous 3 years, every December 2015–2024; each group held for the next 12 months, equal weight. "Alpha after" is the group's yearly alpha over those holding years. ${rows[0].months} months, ${rows[0].period.replace("..", " to ")}. Alpha from the same four-factor model.</caption>`;
+    const cn = F.persistence.find((r) => r.ranking === "category_neutral" && r.portfolio === "Q5-Q1");
+    const rc = F.persistenceCorr;
+    K["mf.pAlpha"] = pct(rows.find((r) => r.portfolio === "Q5-Q1").alpha_ann, 1, true);
+    K["mf.pT"] = num(rows.find((r) => r.portfolio === "Q5-Q1").alpha_t);
+    K["mf.pCnAlpha"] = pct(cn.alpha_ann, 1, true);
+    K["mf.pCnT"] = num(cn.alpha_t);
+    K["mf.pRho"] = num(rc.reduce((a, r) => a + r.spearman_all, 0) / rc.length);
+    K["mf.pYears"] = `${rc.filter((r) => r.spearman_all > 0).length} of ${rc.length}`;
+    document.querySelectorAll('[data-k^="mf.p"]').forEach((n) => (n.textContent = K[n.dataset.k] ?? n.textContent));
+  }
+
+  // ---------- Practitioner checks -------------------------------------------
+  function practiceTables() {
+    const n500 = sumRow("OOS", "Nifty").CAGR;
+    const cap = document.getElementById("capacity-table");
+    let h = `<thead><tr><th>Fund size</th><th class="num">Trade ÷ daily volume</th><th class="num">Return, k = 0.5</th><th class="num">Return, k = 1</th></tr></thead><tbody>`;
+    for (const r of M.capacity) {
+      const c = (v) => `<td class="num ${v > n500 ? "pos" : "neg"}">${pct(v, 1, true)}</td>`;
+      h += `<tr><td class="num" style="text-align:left">₹${r.aum_crore.toLocaleString("en-IN")} Cr</td><td class="num">${num(r.median_trade_pct_adv, 1)}%</td>${c(r["OOS_CAGR_k0.5"])}${c(r["OOS_CAGR_k1.0"])}</tr>`;
+    }
+    cap.innerHTML = h + `</tbody><caption>Out-of-sample 2020–26. Green: still ahead of the Nifty 500 (${pct(n500)} a year). Trade ÷ daily volume is the median order as a share of the stock's usual daily traded value. Impact = k × daily volatility × √(that share), on top of the 0.2% cost.</caption>`;
+
+    const fc = document.getElementById("fund-compare");
+    const short = (n) => (n.startsWith("Strategy") ? "This strategy (top 15)" : n.startsWith("UTI") ? "UTI Nifty 200 Momentum 30 index fund" : "Nifty 500 index");
+    let g = `<thead><tr><th>Portfolio</th><th class="num">Return / yr</th><th class="num">Vol.</th><th class="num">Worst fall</th></tr></thead><tbody>`;
+    for (const r of M.fundCompare) {
+      g += `<tr${r.name.startsWith("Strategy") ? ' class="hl"' : ""}><td>${short(r.name)}</td><td class="num ${cls(r.CAGR)}">${pct(r.CAGR, 1, true)}</td><td class="num">${pct(r.Vol)}</td><td class="num neg">${pct(r.MaxDD, 0)}</td></tr>`;
+    }
+    fc.innerHTML = g + `</tbody><caption>Month-end values, ${M.fundCompare[0].period.replace("..", " to ")}. The fund's NAV is after its fees and includes dividends; the strategy and the index are price returns.</caption>`;
+
+    const dl = (x) => M.delisting.find((r) => r.delist_return === x && r.period === "FULL").CAGR;
+    K["mom.delist0"] = pct(dl(0)); K["mom.delist100"] = pct(dl(-1));
+    document.querySelectorAll('[data-k^="mom.delist"]').forEach((n) => (n.textContent = K[n.dataset.k]));
   }
 
   // ---------- Alpha comparison ---------------------------------------------
@@ -467,6 +515,8 @@
 
   const run = (fn) => { try { fn(); } catch (err) { console.error(fn.name, err); } };
   if (M) [biasChart, strategyCharts, summaryTable, yearsTable, costSlider, alphaCompare, gridChart].forEach(run);
+  if (M && M.capacity && document.getElementById("capacity-table")) run(practiceTables);
+  if (F && F.persistence && document.getElementById("persist-table")) run(persistenceTable);
   if (F) [tHist, catChart, tiltChart, fundTable].forEach(run);
   [navSpy, reveal].forEach(run);
 })();

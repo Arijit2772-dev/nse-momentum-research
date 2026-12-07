@@ -1,0 +1,3 @@
+rule,drops,true_corporate_actions,real_crashes,precision,recall,real_crashes_kept,within_3pct_of_yahoo
+ratio match only,396,356,40,0.898,0.944,2,0.881
+ratio match + traded-value guard (used),396,356,40,0.954,0.868,25,0.919

@@ -1,10 +1,10 @@
 period,portfolio,CAGR,Vol,Sharpe,MaxDD,Calmar,Turnover/yr,Sharpe_CI_lo,Sharpe_CI_hi
-IS,Momentum (selected),0.277,0.193,1.083,-0.24,1.155,8.004,0.43,1.79
-IS,Equal-weight same universe,0.115,0.176,0.379,-0.345,0.333,1.6,,
+IS,Momentum (selected),0.259,0.193,1.006,-0.252,1.028,8.06,0.37,1.72
+IS,Equal-weight same universe,0.098,0.176,0.29,-0.356,0.276,1.601,,
 IS,Nifty 500 (price index),0.091,0.151,0.27,-0.318,0.287,,,
-OOS,Momentum (selected),0.576,0.252,1.729,-0.366,1.572,8.79,0.8,2.69
-OOS,Equal-weight same universe,0.272,0.194,1.048,-0.396,0.687,1.356,,
+OOS,Momentum (selected),0.564,0.251,1.701,-0.367,1.538,8.795,0.77,2.66
+OOS,Equal-weight same universe,0.256,0.195,0.982,-0.4,0.639,1.357,,
 OOS,Nifty 500 (price index),0.138,0.175,0.499,-0.383,0.361,,,
-FULL,Momentum (selected),0.393,0.219,1.38,-0.368,1.069,8.266,0.81,1.93
-FULL,Equal-weight same universe,0.177,0.184,0.671,-0.444,0.399,1.44,,
+FULL,Momentum (selected),0.377,0.219,1.326,-0.379,0.994,8.302,0.76,1.88
+FULL,Equal-weight same universe,0.161,0.184,0.593,-0.463,0.347,1.441,,
 FULL,Nifty 500 (price index),0.11,0.161,0.372,-0.383,0.288,,,

@@ -27,6 +27,7 @@ class Config:
     skip: int = 21
     universe: str = "momentum"       # "momentum" or "all" (equal-weight all eligible)
     top_liquid: int | None = None    # point-in-time cap: only the N most-traded stocks at date
+    delist_ret: float = 0.0          # return booked the day after a held stock stops trading for good
 
 
 def load_data(source: str = "yf"):
@@ -35,7 +36,12 @@ def load_data(source: str = "yf"):
     d = PROC if source == "yf" else ROOT / "data" / "processed_pit"
     px = pd.read_parquet(d / "adj_close.parquet")
     tv = pd.read_parquet(d / "traded_value.parquet").reindex(px.index)
-    r = px.pct_change(fill_method=None)
+    if source == "pit":
+        # bhavcopy CLOSE/PREVCLOSE returns; pct_change of the price index would lose the
+        # return on the day a stock resumes after a halt longer than the ffill limit.
+        r = pd.read_parquet(d / "returns.parquet").reindex(index=px.index, columns=px.columns)
+    else:
+        r = px.pct_change(fill_method=None)
     if source == "yf":
         r = r.mask((r > 2.0) | (r < -0.8))  # mask obvious bad ticks (2 cases)
     bench = pd.read_parquet(PROC / "bench_NIFTY500.parquet")["NIFTY500"].reindex(px.index).ffill()
@@ -84,6 +90,12 @@ def run(cfg: Config, data=None, start="2010-01-01", end=None):
     daily = pd.Series(0.0, index=idx)
     turnover_log, holdings_log = [], {}
     w_prev = pd.Series(dtype=float)
+    # Stocks that stop trading for good (>30 days before the data ends): delisted, merged or
+    # suspended. Base case keeps the last traded price (delist_ret=0); a negative value is a
+    # stress test, since the exit price of a failed company can be below its last trade.
+    traded = r.notna()
+    last_trade = traded[::-1].idxmax().where(traded.any())
+    dead = last_trade[last_trade < idx[-1] - pd.Timedelta(days=30)]
 
     for k, s in enumerate(rdates):
         pos = idx.get_loc(s)
@@ -114,6 +126,12 @@ def run(cfg: Config, data=None, start="2010-01-01", end=None):
 
         # daily buy-and-hold returns over (t0, t1]
         seg = r.loc[t0:t1].iloc[1:]
+        if cfg.delist_ret and len(w_new):
+            seg = seg.copy()
+            for n in w_new.index.intersection(dead.index):
+                after = seg.index[seg.index > dead[n]]
+                if dead[n] >= t0 and len(after):
+                    seg.loc[after[0], n] = cfg.delist_ret
         if len(w_new):
             g = (1 + seg[w_new.index].fillna(0)).cumprod()        # missing return -> 0 (documented)
             val = (g * w_new).sum(axis=1)

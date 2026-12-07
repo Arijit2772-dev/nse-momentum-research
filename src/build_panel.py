@@ -17,7 +17,10 @@ def load(field):
 
 
 def main():
-    adj = load("Adj Close")
+    # Split/bonus-adjusted *price* (Yahoo "Close" with auto_adjust=False), not "Adj Close":
+    # Adj Close also reinvests dividends, while NSE bhavcopy returns (the bias-free panel)
+    # are price-only. Using Close keeps the biased-vs-point-in-time comparison like-for-like.
+    adj = load("Close")
     close = load("Close")
     vol = load("Volume")
     adj = adj.dropna(axis=1, how="all")
