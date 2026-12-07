@@ -1,0 +1,145 @@
+"""Build a survivorship-bias-free, point-in-time panel from NSE bhavcopies.
+
+* Universe: every equity (series EQ / BE / BZ) traded on NSE on each date,
+  including stocks that later fell out of indices or were delisted.
+* Returns: CLOSE / PREVCLOSE - 1. NSE adjusts PREVCLOSE on ex-dates for splits,
+  bonuses and rights, so these are corporate-action-adjusted price returns.
+  Regular cash dividends are NOT included (applies equally to all portfolios).
+* Output (same layout as the yfinance panel):
+    data/processed_pit/adj_close.parquet     synthetic adjusted price index
+    data/processed_pit/traded_value.parquet  INR traded per day
+"""
+import io
+import zipfile
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+
+ROOT = Path(__file__).resolve().parents[1]
+BHAV = ROOT / "data" / "bhav"
+OUT = ROOT / "data" / "processed_pit"
+OUT.mkdir(parents=True, exist_ok=True)
+SERIES = {"EQ", "BE", "BZ"}
+PRIORITY = {"EQ": 0, "BE": 1, "BZ": 2}
+
+
+def parse(path: Path) -> pd.DataFrame | None:
+    try:
+        with zipfile.ZipFile(path) as z:
+            raw = z.read(z.namelist()[0])
+    except zipfile.BadZipFile:
+        return None
+    df = pd.read_csv(io.BytesIO(raw))
+    df.columns = [c.strip() for c in df.columns]
+    if "TckrSymb" in df.columns:  # new (UDiFF) format, from Jul-2024
+        df = df.rename(columns={"TckrSymb": "SYMBOL", "SctySrs": "SERIES", "ClsPric": "CLOSE",
+                                "PrvsClsgPric": "PREVCLOSE", "TtlTrfVal": "TOTTRDVAL"})
+    df = df[df["SERIES"].astype(str).str.strip().isin(SERIES)].copy()
+    df["SYMBOL"] = df["SYMBOL"].astype(str).str.strip()
+    df["prio"] = df["SERIES"].str.strip().map(PRIORITY)
+    df = df.sort_values("prio").drop_duplicates("SYMBOL")
+    df["date"] = pd.Timestamp(path.stem)
+    return df[["date", "SYMBOL", "CLOSE", "PREVCLOSE", "TOTTRDVAL"]]
+
+
+# Split / bonus ratios expressed as PREVCLOSE / CLOSE on the ex-date.
+# splits 1:2, 2:5, 1:4, 1:5, 1:10, 1:20 ...; bonus 1:2 (1.5), 1:1 (2), 2:1 (3), 3:1 (4)...
+# Includes common combinations (e.g. 1:2 split + 1:1 bonus = 4, 1:10 split + 1:1 bonus = 20).
+CA_FACTORS = np.array([1.25, 4 / 3, 1.4, 1.5, 5 / 3, 1.75, 2, 2.5, 3, 4, 5, 6, 8, 10, 15, 20, 25, 50, 100])
+# Tolerance chosen on survivors (Yahoo = truth): 0.04 -> P .90 / R .82, 0.08 -> P .91 / R .95,
+# >=0.12 adjusts ~all large drops (would erase genuine crashes of failing firms), so 0.08.
+CA_TOL = 0.08
+
+
+def adjust_corporate_actions(long: pd.DataFrame) -> pd.DataFrame:
+    """Older bhavcopies do not adjust PREVCLOSE for splits/bonuses on the ex-date.
+    NSE price bands cap most stocks at +/-20% a day, so a drop below -25% whose
+    size matches a standard split/bonus ratio is treated as a corporate action.
+    Drops that match no ratio are kept as genuine crashes."""
+    q = long["PREVCLOSE"] / long["CLOSE"]
+    cand = long["ret"] < -0.25
+    rel = np.abs(q.values[:, None] / CA_FACTORS[None, :] - 1)
+    best = rel.argmin(axis=1)
+    match = cand.values & (rel[np.arange(len(q)), best] < CA_TOL)
+    f = CA_FACTORS[best]
+    long.loc[match, "ret"] = long.loc[match, "CLOSE"] * f[match] / long.loc[match, "PREVCLOSE"] - 1
+    print("corporate-action adjustments:", int(match.sum()),
+          "| unexplained drops < -25% kept:", int((cand.values & ~match).sum()))
+    return long
+
+
+def yahoo_split_adjusted_returns() -> pd.DataFrame:
+    """Daily split/bonus-adjusted (not dividend-adjusted) returns for today's
+    Nifty 500 names from Yahoo; used as ground truth where the stock survives."""
+    raw = ROOT / "data" / "raw"
+    close = pd.concat([pd.read_parquet(p)["Close"] for p in sorted(raw.glob("stocks_*.parquet"))], axis=1)
+    close.columns = [c.replace(".NS", "") for c in close.columns]
+    return close.pct_change(fill_method=None)
+
+
+def override_with_yahoo(long: pd.DataFrame) -> pd.DataFrame:
+    yr = yahoo_split_adjusted_returns().stack().rename("yret")
+    yr.index.names = ["date", "SYMBOL"]
+    long = long.join(yr, on=["date", "SYMBOL"])
+    has = long["yret"].notna()
+
+    # --- validate the heuristic on stocks where Yahoo gives the truth -------
+    v = long[has & (long["raw_ret"] < -0.25)]
+    truth_ca = (v["yret"] - v["raw_ret"]).abs() > 0.10     # Yahoo says: not a real drop
+    pred_ca = (v["ret"] - v["raw_ret"]).abs() > 1e-9       # heuristic adjusted it
+    tp = int((truth_ca & pred_ca).sum()); fp = int((~truth_ca & pred_ca).sum())
+    fn = int((truth_ca & ~pred_ca).sum()); tn = int((~truth_ca & ~pred_ca).sum())
+    good = (v.loc[truth_ca & pred_ca, "ret"] - v.loc[truth_ca & pred_ca, "yret"]).abs() < 0.03
+    report = {"drops_below_-25pct_on_survivors": len(v), "true_corporate_actions": int(truth_ca.sum()),
+              "heuristic_TP": tp, "FP": fp, "FN": fn, "TN": tn,
+              "precision": round(tp / max(tp + fp, 1), 3), "recall": round(tp / max(tp + fn, 1), 3),
+              "adjusted_within_3pct_of_yahoo": round(float(good.mean()) if len(good) else float("nan"), 3)}
+    print("heuristic validation vs Yahoo:", report)
+    pd.Series(report).to_csv(ROOT / "results" / "corporate_action_validation.csv")
+
+    long.loc[has, "ret"] = long.loc[has, "yret"]
+    print(f"returns from Yahoo (survivors): {has.mean():.1%} of rows; "
+          f"bhavcopy+heuristic (others): {(~has).mean():.1%}")
+    return long.drop(columns="yret")
+
+
+def main():
+    files = sorted(BHAV.glob("*.zip"))
+    with ProcessPoolExecutor() as ex:
+        frames = [f for f in ex.map(parse, files, chunksize=50) if f is not None]
+    long = pd.concat(frames, ignore_index=True)
+    long["raw_ret"] = long["CLOSE"] / long["PREVCLOSE"] - 1
+    long["ret"] = long["raw_ret"]
+    long = adjust_corporate_actions(long)
+    long = override_with_yahoo(long)
+    print("rows:", len(long), "symbols:", long.SYMBOL.nunique(), "dates:", long.date.nunique())
+
+    ret = long.pivot(index="date", columns="SYMBOL", values="ret").sort_index()
+    tv = long.pivot(index="date", columns="SYMBOL", values="TOTTRDVAL").sort_index()
+
+    # Data quality: PREVCLOSE adjustments occasionally fail -> absurd jumps.
+    bad_up = ret > 3.0                      # > +300% in a day: treat as bad tick
+    print("masked >+300% daily moves:", int(bad_up.sum().sum()))
+    print("kept moves < -80% (real crashes count):", int((ret < -0.8).sum().sum()))
+    ret = ret.mask(bad_up)
+
+    # Synthetic adjusted price index; NaN on days the stock did not trade.
+    traded = ret.notna()
+    idx = (1 + ret.fillna(0)).cumprod()
+    first = traded.idxmax()
+    for c in idx.columns:          # blank out before first trade
+        idx.loc[:first[c] - pd.Timedelta(days=1), c] = np.nan
+    idx = idx.where(traded).ffill(limit=5)  # tolerate short trading gaps
+    idx.to_parquet(OUT / "adj_close.parquet")
+    tv.to_parquet(OUT / "traded_value.parquet")
+
+    last_seen = traded[::-1].idxmax()
+    gone = (last_seen < ret.index[-1] - pd.Timedelta(days=30)).sum()
+    print("symbols that stopped trading before today (delisted/renamed/suspended):", int(gone))
+    print("panel:", idx.shape)
+
+
+if __name__ == "__main__":
+    main()

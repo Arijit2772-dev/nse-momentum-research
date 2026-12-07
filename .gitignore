@@ -3,3 +3,9 @@ data/raw/
 __pycache__/
 *.pyc
 .DS_Store
+data/bhav/
+data/raw/
+data/processed/
+data/processed_pit/
+data/bhav_download.log
+data/factors/
