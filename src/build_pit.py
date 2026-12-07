@@ -36,12 +36,27 @@ def parse(path: Path) -> pd.DataFrame | None:
     if "TckrSymb" in df.columns:  # new (UDiFF) format, from Jul-2024
         df = df.rename(columns={"TckrSymb": "SYMBOL", "SctySrs": "SERIES", "ClsPric": "CLOSE",
                                 "PrvsClsgPric": "PREVCLOSE", "TtlTrfVal": "TOTTRDVAL"})
+    if "ISIN" not in df.columns:  # bhavcopies before ~2011 have no ISIN column
+        df["ISIN"] = np.nan
     df = df[df["SERIES"].astype(str).str.strip().isin(SERIES)].copy()
     df["SYMBOL"] = df["SYMBOL"].astype(str).str.strip()
     df["prio"] = df["SERIES"].str.strip().map(PRIORITY)
     df = df.sort_values("prio").drop_duplicates("SYMBOL")
     df["date"] = pd.Timestamp(path.stem)
-    return df[["date", "SYMBOL", "CLOSE", "PREVCLOSE", "TOTTRDVAL"]]
+    return df[["date", "SYMBOL", "ISIN", "CLOSE", "PREVCLOSE", "TOTTRDVAL"]]
+
+
+ETF_NAME = r"(BEES|ETF|GOLD|SILVER|LIQUID|NIFTY|SENSEX|BANKEX|GILT|CPSE|BHARAT22|MON100|MAFANG|NETF|IETF|INAV)"
+
+
+def drop_funds(long: pd.DataFrame) -> pd.DataFrame:
+    """ETFs / mutual-fund units trade in series EQ too. Their ISINs start with 'INF'
+    (equity shares: 'INE'). Name patterns catch ETFs in early files with no ISIN."""
+    isin = long.dropna(subset=["ISIN"]).groupby("SYMBOL")["ISIN"].agg(lambda x: x.astype(str).str.startswith("INF").any())
+    fund_syms = set(isin[isin].index)
+    fund_syms |= set(long.loc[long["SYMBOL"].str.contains(ETF_NAME, regex=True), "SYMBOL"].unique()) - set(isin[~isin].index)
+    print("excluding ETF / fund symbols:", len(fund_syms))
+    return long[~long["SYMBOL"].isin(fund_syms)]
 
 
 # Split / bonus ratios expressed as PREVCLOSE / CLOSE on the ex-date.
@@ -51,6 +66,10 @@ CA_FACTORS = np.array([1.25, 4 / 3, 1.4, 1.5, 5 / 3, 1.75, 2, 2.5, 3, 4, 5, 6, 8
 # Tolerance chosen on survivors (Yahoo = truth): 0.04 -> P .90 / R .82, 0.08 -> P .91 / R .95,
 # >=0.12 adjusts ~all large drops (would erase genuine crashes of failing firms), so 0.08.
 CA_TOL = 0.08
+# Crash guard: on split/bonus ex-dates traded VALUE stays near normal (median 1.5x the prior
+# 20-day median on survivors); genuine crashes trade at panic volume (median 6.7x). A moderate
+# drop (> -50%) on > 3x normal traded value is kept as a real crash.
+CRASH_TV_RATIO = 3.0
 
 
 def adjust_corporate_actions(long: pd.DataFrame) -> pd.DataFrame:
@@ -58,15 +77,20 @@ def adjust_corporate_actions(long: pd.DataFrame) -> pd.DataFrame:
     NSE price bands cap most stocks at +/-20% a day, so a drop below -25% whose
     size matches a standard split/bonus ratio is treated as a corporate action.
     Drops that match no ratio are kept as genuine crashes."""
-    q = long["PREVCLOSE"] / long["CLOSE"]
-    cand = long["ret"] < -0.25
-    rel = np.abs(q.values[:, None] / CA_FACTORS[None, :] - 1)
+    long = long.sort_values(["SYMBOL", "date"])
+    prior = long.groupby("SYMBOL")["TOTTRDVAL"].transform(
+        lambda x: x.shift(1).rolling(20, min_periods=5).median())
+    tv_ratio = (long["TOTTRDVAL"] / prior).values
+    q = (long["PREVCLOSE"] / long["CLOSE"]).values
+    cand = (long["ret"] < -0.25).values
+    rel = np.abs(q[:, None] / CA_FACTORS[None, :] - 1)
     best = rel.argmin(axis=1)
-    match = cand.values & (rel[np.arange(len(q)), best] < CA_TOL)
+    panic = (tv_ratio > CRASH_TV_RATIO) & (long["ret"].values > -0.5)
+    match = cand & (rel[np.arange(len(q)), best] < CA_TOL) & ~panic
     f = CA_FACTORS[best]
     long.loc[match, "ret"] = long.loc[match, "CLOSE"] * f[match] / long.loc[match, "PREVCLOSE"] - 1
     print("corporate-action adjustments:", int(match.sum()),
-          "| unexplained drops < -25% kept:", int((cand.values & ~match).sum()))
+          "| drops < -25% kept as real:", int((cand & ~match).sum()))
     return long
 
 
@@ -110,6 +134,7 @@ def main():
     with ProcessPoolExecutor() as ex:
         frames = [f for f in ex.map(parse, files, chunksize=50) if f is not None]
     long = pd.concat(frames, ignore_index=True)
+    long = drop_funds(long)
     long["raw_ret"] = long["CLOSE"] / long["PREVCLOSE"] - 1
     long["ret"] = long["raw_ret"]
     long = adjust_corporate_actions(long)
